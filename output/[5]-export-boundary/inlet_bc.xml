@@ -1,0 +1,5 @@
+<Add_BC name="C_ICA_UPost_in">
+    <Type>Dirichlet</Type>
+    <Time_dependence>General</Time_dependence>
+    <Bct_file_path>inlet_womersley.vtp</Bct_file_path>
+</Add_BC>

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "stage": "prepare_inlet",
+  "settings_sha256": "e1d42577f4be2f25edf1b610428c2e24a2597f7dfe01882a8221bbf20e2ecd69",
+  "inlet_source": "/Users/panaskhongphatthanayothin/Desktop/AME 536/CFD project/[4] Womersley/input/mesh-surfaces/C_ICA_UPost_in.vtp",
+  "inlet_sha256": "6e4d9ba5cdc222295db8d33e0d2f4b333f8387e3806877cbd28b3fe0509e3733",
+  "wall_sha256": "b8464a8b591352ffd82727de09e14be9278bf5621663a8b650f7dbdcd549a450",
+  "mesh_length_unit": "cm",
+  "length_scale_to_m": 0.01,
+  "points": 165,
+  "triangles": 279,
+  "boundary_nodes": 49,
+  "area_m2": 7.304707939914688e-06,
+  "equivalent_radius_m": 0.001524847780258763,
+  "max_planarity_error_m": 1.2630792684398987e-08,
+  "inward_normal": [
+    -0.6268366251563201,
+    0.05030264699079466,
+    -0.7775252337180797
+  ],
+  "orientation_method": "toward side containing >=90% of nearby off-plane wall nodes",
+  "note": "Equivalent radius is a reporting convention, not a circular mapping of this inlet."
+}

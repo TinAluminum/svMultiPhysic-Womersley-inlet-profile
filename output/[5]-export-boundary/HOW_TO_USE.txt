@@ -1,0 +1,25 @@
+USING THIS INLET WITH svMultiPhysics
+
+1. Copy inlet_womersley.vtp into the simulation run directory next to solver.xml.
+2. Replace ONLY the existing C_ICA_UPost_in Add_BC block using inlet_bc.xml.
+   This XML is a snippet, not a complete solver input file.
+3. Keep the Add_face name and its inlet cap path unchanged. This file belongs
+   to the original 165-node cap; it is not transferable to a different mesh.
+4. Remove the old inlet Temporal_values_file_path, Profile and Impose_flux
+   entries from that block. Velocities are already prescribed at every node.
+   Do not apply another waveform, flow sign flip or spatial profile.
+5. The boundary values are cm/s. This export multiplies step-4 m/s by 100.
+   The raw cap coordinates stay in cm. Confirm the target
+   solver uses cm as its physical length unit after Mesh_scale_factor.
+6. Time is seconds, starts at zero and ends at 0.95. Both endpoints
+   contain matching velocities. The reader uses the last time as the period.
+7. The vectors point along the inward normal; positive scalar flow is inward.
+   An outward-normal flux integral will therefore be negative for inflow.
+8. Check GlobalNodeID compatibility with the target volume mesh and run a few
+   solver steps before starting a full simulation. A remesh needs a new export.
+
+The existing simulation files have NOT been edited. This creates boundary data,
+not a CMM initialization, full solver case, or restart. CMM/FSI settings, outlet
+conditions, units and initial fields remain the responsibility of the target case.
+The exported pulse is the 10-harmonic (or configured harmonic count) waveform,
+not an exact interpolation of every raw flow sample.

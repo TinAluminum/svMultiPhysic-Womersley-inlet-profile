@@ -1,0 +1,39 @@
+WOMERSLEY NUMBER REPORT (step 2)
+
+Equations:
+  A = sum of inlet triangle areas
+  R_eq = sqrt(A / pi)
+  f_1 = 1 / T; omega_1 = 2*pi / T
+  alpha_1 = R_eq * sqrt(rho * omega_1 / mu)
+          = R_eq * sqrt(2*pi*rho / (T*mu))
+  omega_n = n*omega_1; alpha_n = sqrt(n)*alpha_1
+
+Variables used (SI units):
+  A      = 7.30470793991e-06 m^2 (7.304708 mm^2)
+  R_eq   = 0.00152484778026 m (1.524848 mm)
+  T      = 0.95 s
+  f_1    = 1.05263157895 Hz
+  omega_1= 6.61387927072 rad/s
+  rho    = 1060 kg/m^3
+  mu     = 0.004 Pa s
+  nu=mu/rho = 3.77358490566e-06 m^2/s
+
+Fundamental alpha_1 = 2.01872685 (dimensionless)
+
+Harmonic n | frequency (Hz) | omega (rad/s) | alpha_n
+         1 |     1.05263158 |    6.61387927 | 2.01872685
+         2 |     2.10526316 |   13.22775854 | 2.85491090
+         3 |     3.15789474 |   19.84163781 | 3.49653748
+         4 |     4.21052632 |   26.45551708 | 4.03745371
+         5 |     5.26315789 |   33.06939635 | 4.51401048
+         6 |     6.31578947 |   39.68327562 | 4.94485072
+         7 |     7.36842105 |   46.29715490 | 5.34104922
+         8 |     8.42105263 |   52.91103417 | 5.70982179
+         9 |     9.47368421 |   59.52491344 | 6.05618056
+        10 |    10.52631579 |   66.13879271 | 6.38377483
+
+The 0 Hz steady component has alpha=0.
+This inlet is noncircular: R_eq is the AREA-EQUIVALENT radius, not a fitted circle.
+Alpha here is a reporting convention. Step 3 uses the actual inlet triangles,
+rho, mu and omega directly; it does not replace the inlet with a circle.
+Flow amplitude and mean flow do not enter the alpha calculation.

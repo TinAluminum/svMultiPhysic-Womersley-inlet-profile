@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "stage": "solve_profiles",
+  "settings_sha256": "e1d42577f4be2f25edf1b610428c2e24a2597f7dfe01882a8221bbf20e2ecd69",
+  "geometry_sha256": "e11562fb486e634e4fc1cd971d1de342deded723abf84105e1e6c6d169223c13",
+  "waveform_sha256": "026966377aa22ab45aaeafab5e90ce1afaaed2b29d5ae57b0ab898a0ea849947",
+  "equation": "(mu*K + i*omega*rho*M) w = b; perimeter w=0; exp(+i*omega*t)",
+  "method": "Linear triangular FEM, consistent mass, sparse complex direct solve",
+  "assumptions": "Straight rigid duct; fully developed, laminar, Newtonian, periodic state",
+  "original_nodes": 165,
+  "original_triangles": 279,
+  "solver_nodes": 2331,
+  "solver_triangles": 4464,
+  "refinement_levels": 2,
+  "density_kg_m3": 1060.0,
+  "dynamic_viscosity_pa_s": 0.004,
+  "harmonic_frequencies_hz": [
+    0.0,
+    1.0526315789473684,
+    2.1052631578947367,
+    3.1578947368421053,
+    4.2105263157894735,
+    5.2631578947368425,
+    6.315789473684211,
+    7.36842105263158,
+    8.421052631578947,
+    9.473684210526317,
+    10.526315789473685
+  ],
+  "max_linear_relative_residual": 6.691500239633207e-14,
+  "max_unit_flow_integral_error": 7.773916049585816e-16,
+  "max_wall_velocity_m_s": 0.0,
+  "max_time_series_flow_error_m3_s": 4.235164736271502e-21,
+  "max_original_mesh_flux_correction_deviation": 0.02343034453296399,
+  "mesh_refinement_comparison": {
+    "harmonic_indices": [
+      0,
+      1,
+      10
+    ],
+    "relative_change_on_original_nodes": [
+      0.0007631580919806928,
+      0.0007681111706212222,
+      0.003188287790056682
+    ],
+    "coarse_level": 1,
+    "fine_level": 2
+  },
+  "circular_validation_passed": true,
+  "array_convention": "original mesh: velocity(t)=steady_velocity_m_s + real(harmonic_velocity_m_s @ exp(i*omega*t))",
+  "note": "Unit-flow response H [1/m^2] includes phase relative to Q. Original-node responses are flux-corrected; refined responses integrate on the refined mesh. Alpha is only an area-equivalent diagnostic."
+}

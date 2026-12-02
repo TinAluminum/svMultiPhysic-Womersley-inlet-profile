@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "stage": "generate_velocity",
+  "settings_sha256": "e1d42577f4be2f25edf1b610428c2e24a2597f7dfe01882a8221bbf20e2ecd69",
+  "profile_sha256": "8c0f5eaff9cad61db0f8849d82f79e1eb71247354af78936451587663e96a0ec",
+  "waveform_sha256": "026966377aa22ab45aaeafab5e90ce1afaaed2b29d5ae57b0ab898a0ea849947",
+  "period_s": 0.95,
+  "time_samples": 201,
+  "inlet_nodes": 165,
+  "velocity_array_order": "time, original_node, xyz_component; SI m/s",
+  "max_flow_error_vs_fourier_m3_s": 4.235164736271502e-21,
+  "max_flow_error_vs_original_ml_s": 0.4763915131503706,
+  "flow_rmse_vs_original_ml_s": 0.08485415072458642,
+  "max_periodicity_error_m_s": 2.220446049250313e-16,
+  "max_wall_velocity_m_s": 0.0,
+  "min_axial_velocity_m_s": 0.0,
+  "max_axial_velocity_m_s": 1.7377563146367963,
+  "fraction_interior_node_times_reversed": 0.0,
+  "selected_nodes": [
+    {
+      "label": "Core: farthest from perimeter",
+      "array_index": 141,
+      "GlobalNodeID": 2586,
+      "distance_to_perimeter_mm": 1.3253923922276785
+    },
+    {
+      "label": "Interior: nearest to perimeter",
+      "array_index": 86,
+      "GlobalNodeID": 2505,
+      "distance_to_perimeter_mm": 0.1426124006092504
+    },
+    {
+      "label": "Wall: zero velocity",
+      "array_index": 50,
+      "GlobalNodeID": 2293,
+      "distance_to_perimeter_mm": 0.0
+    }
+  ],
+  "note": "Input-versus-result difference includes step-2 Fourier truncation; result must match the Fourier waveform, not every raw sample. Surface height in the animation represents velocity, not wall motion. Display playback is slowed for inspection."
+}

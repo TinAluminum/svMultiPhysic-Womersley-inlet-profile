@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "stage": "prepare_waveform",
+  "settings_sha256": "e1d42577f4be2f25edf1b610428c2e24a2597f7dfe01882a8221bbf20e2ecd69",
+  "flow_source": "/Users/panaskhongphatthanayothin/Desktop/AME 536/CFD project/[4] Womersley/input/inlet.flow",
+  "flow_sha256": "02b846333ac349822389c3e563a71b9010e0cbe417648df95590c2fa687b581c",
+  "geometry_sha256": "e11562fb486e634e4fc1cd971d1de342deded723abf84105e1e6c6d169223c13",
+  "flow_rate_unit_input": "mL/s",
+  "flow_sign_to_inward": -1,
+  "convention": "Q_mean + real(sum(Q_hat * exp(i*omega*t))); Q positive inward; units m^3/s",
+  "input_header": [
+    201.0,
+    10.0
+  ],
+  "period_s": 0.95,
+  "frequency_hz": 1.0526315789473684,
+  "heart_rate_bpm": 63.15789473684211,
+  "harmonics": 10,
+  "input_samples": 201,
+  "mean_inward_flow_ml_s": 4.0737603841336965,
+  "input_range_ml_s": [
+    2.6393939999999994,
+    6.6456789999999994
+  ],
+  "reconstruction_rmse_ml_s": 0.08485415072458642,
+  "reconstruction_max_error_ml_s": 0.4763915131503723,
+  "rmse_relative_to_peak": 0.012768319192754634,
+  "fitted_range_ml_s": [
+    2.542737453568131,
+    6.632110643919351
+  ],
+  "equivalent_radius_m": 0.001524847780258763,
+  "alpha1_area_equivalent": 2.018726854690139,
+  "note": "Truncated Fourier fit may smooth sharp features; inspect waveform_check.png before solving."
+}

@@ -1,0 +1,19 @@
+{
+  "alpha_values": [
+    0.0,
+    2.0,
+    6.0
+  ],
+  "relative_errors_coarse": [
+    0.0026628099913612877,
+    0.003973958250298209,
+    0.013256360539518956
+  ],
+  "relative_errors_refined": [
+    0.0007191358394319827,
+    0.0010469497940347886,
+    0.003398817967709791
+  ],
+  "passed": true,
+  "note": "Unit-pressure complex velocity; polygon approximates circle; errors include phase."
+}

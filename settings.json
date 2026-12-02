@@ -1,0 +1,17 @@
+{
+  "inlet_file": "input/mesh-surfaces/C_ICA_UPost_in.vtp",
+  "wall_file": "input/mesh-surfaces/main_wall.vtp",
+  "flow_file": "input/inlet.flow",
+  "mesh_length_unit": "cm",
+  "flow_rate_unit": "mL/s",
+  "flow_sign_to_inward": -1,
+  "density_kg_m3": 1060.0,
+  "dynamic_viscosity_pa_s": 0.004,
+  "fourier_harmonics": 10,
+  "fourier_sampling_points": 8192,
+  "output_time_samples": 201,
+  "profile_refinement_levels": 2,
+  "planarity_relative_tolerance": 0.001,
+  "inward_normal_override": null,
+  "source_simulation": "0209_H_CERE_CA/Simulations/E_wall_parabolic_RCR_tune1; coordinates in cm, no Mesh_scale_factor, rho=1.06 g/cm^3, mu=0.04 g/(cm s)"
+}
