@@ -1,5 +1,10 @@
 # Womersley inlet preparation
 
+A flow waveform tells you how much fluid crosses the inlet at each moment.
+This project turns that waveform into a velocity vector at every inlet mesh
+node throughout one heartbeat. The final file lets svMultiPhysics prescribe
+those velocities on the original inlet cap.
+
 ## Start here: project layout
 
 The main folder contains the five numbered scripts you run, the settings,
@@ -14,6 +19,7 @@ and an optional inlet viewer. The longer calculations are grouped under
     [4]-generate-velocity.py
     [5]-export-boundary.py
     settings.json
+    run_all.py
     plot_inlet.py
     requirements.txt
     functions/
@@ -30,7 +36,7 @@ and an optional inlet viewer. The longer calculations are grouped under
 
 Each Python file has `==============` section headers and plain-language
 comments describing its role. Start by reading a numbered script, then open
-the function module it imports. `functions/README.md` explains the call chain,
+the function module it imports. [The functions README](functions/README.md) explains the call chain,
 the mathematical variable names, and the mapping from the old helper filenames.
 
 ## Run the steps
@@ -45,169 +51,179 @@ Run these commands from this folder using its existing virtual environment:
 .venv/bin/python "[5]-export-boundary.py"
 ```
 
-Both scripts also run directly from the IDE. Their input paths are resolved relative
+The numbered scripts also run directly from an IDE. Their input paths are resolved relative
 to `settings.json`, independent of the working directory. Dependencies are listed
 in `requirements.txt`.
 
-## Inputs and conventions
+## How the five steps fit together
 
-- The inlet and wall stay in `input/mesh-surfaces`; source files are never overwritten.
-- `input/inlet.flow` is copied from the existing carotid
-  `E_wall_parabolic_RCR_tune1` case (201 samples, 0.95-second period).
-- That case has mesh coordinates in centimetres, density 1.06 g/cm^3, and
-  viscosity 0.04 g/(cm s). Internal outputs use metres, seconds, kg/m^3,
-  Pa s, and m^3/s. The waveform input uses mL/s.
-- The supplied flow is negative for inward flow relative to the outward face
-  normal. `flow_sign_to_inward = -1` converts it to positive inward flow.
-- Inward orientation is inferred from wall nodes near the inlet. Inspect the
-  step-1 normal in its summary. For another geometry, an explicit 3-component
-  `inward_normal_override` is available if wall-based inference is ambiguous.
-- Ten Fourier harmonics follow the original flow-file header. This is a
-  truncation, not an exact reproduction of every sample; inspect fit errors.
-- Do not change the pulse period independently of the waveform time column.
+| Step | Reads | Passes forward |
+|---|---|---|
+| 1. Prepare the inlet | Inlet cap and nearby vessel wall | A 2D copy of the cap with its rim, inward direction and original node IDs |
+| 2. Prepare the waveform | One cycle of flow rate and the prepared cap | Mean flow, sinusoidal amplitudes and phases, and output times |
+| 3. Solve spatial profiles | Prepared cap, waveform harmonics and fluid properties | A steady velocity profile and one oscillating profile per harmonic |
+| 4. Generate velocities | Spatial profiles, waveform and cap geometry | A 3D velocity vector at every original node and output time |
+| 5. Export the boundary | Node-by-node velocity history and original inlet cap | An svMultiPhysics VTP boundary file and an XML snippet |
 
-## Saved handoffs
+### 1. Prepare the inlet geometry
 
-1. `output/[1]-prepare-inlet/inlet_mesh.npz` contains `points_2d_m`,
-   `points_3d_m`, `points_3d_original`, `triangles` (zero-based, oriented toward
-   the inward normal), `global_node_ids` (original one-based solver IDs),
-   `boundary_nodes`, `boundary_edges`, `boundary_mask`, triangle areas,
-   nodal area integration weights, origin, plane basis, and inward normal.
-   Source node ordering is preserved; no re-meshing occurs. Significant cap
-   nonplanarity, disconnected components, and invalid boundary topology fail.
-2. `output/[2]-prepare-waveform/flow_harmonics.npz` contains input and
-   reconstructed waveforms, period, mean, frequencies, complex Fourier
-   coefficients, fluid properties, and suggested one-cycle output times.
-   Its convention is
-   `Q(t) = mean_flow_m3_s + real(sum(flow_coefficients_m3_s * exp(1j*omega*t)))`.
-   The mean (DC term) is stored separately from positive-frequency harmonics.
+**Input.** The inlet cap is the triangulated surface across the vessel opening.
+The bundled case uses `input/mesh-surfaces/C_ICA_UPost_in.vtp` for the cap and
+`input/mesh-surfaces/main_wall.vtp` to identify which side leads into the vessel.
+The cap carries the original `GlobalNodeID` values used by the solver.
 
-Each stage also saves `summary.json` and a check PNG. NPZ metadata records source
-SHA-256 fingerprints, unit conversions, and settings. Step 2 rejects geometry
-whose sources/settings changed since step 1; rerun both steps after edits.
+**What the code does.** It converts the cap coordinates from the configured
+mesh unit to metres, fits a plane through the nodes, and projects the
+triangles onto that plane. This gives step 3 a 2D cross-section to solve on.
+The code looks at nearby wall nodes to choose the inward-pointing normal.
+If that direction is ambiguous, set `inward_normal_override` in
+`settings.json`.
 
-Step 2 also saves `frequency_domain.png`: a one-sided amplitude spectrum of the
-retained Fourier harmonics and their phase angles. The 0 Hz bar is mean flow.
-Harmonic amplitudes are peak amplitudes in mL/s, not power or peak-to-peak
-values. Phase uses a cosine reference relative to t=0 and the inward-positive
-flow convention. DC and negligible-amplitude harmonics have no phase shown.
+The code finds the rim by counting how many triangles share each edge.
+An edge used by only one triangle belongs to the rim. Those rim nodes will
+have zero velocity because they touch the vessel wall. For each triangle,
+the code also assigns one third of its area to each corner node. The resulting
+nodal area weights let later steps integrate velocity over the cap to recover
+the total flow rate. The code checks that the cap is sufficiently flat and
+connected and that its rim forms closed loops.
 
-Load outputs without pickle:
+**Output.** In `output/[1]-prepare-inlet/`, `inlet_mesh.npz` stores the 2D
+triangles, rim nodes, area weights, inward normal, and original 3D coordinates
+and node IDs. The source cap stays intact. Open `inlet_mesh_check.png` to see
+the rim and interior nodes, and check the area and inward normal in
+`summary.json`.
 
-```python
-import numpy as np
+### 2. Prepare the flow waveform
 
-with np.load("output/[1]-prepare-inlet/inlet_mesh.npz", allow_pickle=False) as f:
-    xy = f["points_2d_m"]
-    triangles = f["triangles"]
+**Input.** `input/inlet.flow` contains time in seconds and volumetric flow
+rate for one heartbeat. The time starts at zero and the first and last flow
+values should agree so the cycle can repeat. The bundled carotid waveform
+has 201 samples over 0.95 seconds. This step also reads the cap area from step 1
+and the settings for flow units, sign, fluid properties and harmonic count.
 
-with np.load("output/[2]-prepare-waveform/flow_harmonics.npz", allow_pickle=False) as f:
-    coefficients = f["flow_coefficients_m3_s"]
-```
+**What the code does.** It converts the flow from mL/s to m³/s and applies
+`flow_sign_to_inward` so positive flow points into the vessel. It linearly
+interpolates the samples onto an evenly spaced time grid, then uses a fast
+Fourier transform to split the pulse into a mean and sinusoidal components.
+The first harmonic oscillates once per heartbeat, the second twice, and so
+on. Each complex coefficient stores how large that oscillation is and
+where it starts in its cycle. The bundled settings retain ten harmonics.
+The code adds them back to the mean and measures the difference from the
+original samples. Sharp changes in the input can be smoothed by this fit.
 
-The reported alpha uses area-equivalent radius only as a descriptive convention.
-The noncircular solver uses the actual triangles and boundary, not a circle.
-Step 3 calculates frequency-domain velocities; time-domain animation and the
-solver-ready boundary file are subsequent stages.
+It also reports a Womersley number for each harmonic,
+`alpha = R * sqrt(omega * rho / mu)`. Here `R = sqrt(area / pi)` is the
+radius of a circle with the same area. This number describes the balance of
+unsteady inertia and viscosity at that frequency. Step 3 uses the actual
+cap shape for its solve.
 
-## Alpha report (step 2)
+**Output.** In `output/[2]-prepare-waveform/`, `flow_harmonics.npz` stores
+the mean flow, complex coefficients, frequencies, fluid properties and
+output times across one cycle. `waveform_check.png` overlays the raw and
+reconstructed curves. `frequency_domain.png` shows the retained peak
+amplitudes and phases, with mean flow at 0 Hz. `alpha_report.txt` lists the
+values used in the Womersley-number calculation, and `summary.json` records
+the fit error and cycle timing.
 
-`output/[2]-prepare-waveform/alpha_report.txt` lists the equation, each variable
-and SI value, the fundamental alpha and all retained harmonic alphas. Area and
-radius are also shown in mm^2 and mm. No flow rate is used to calculate alpha.
+### 3. Solve the velocity profile for each frequency
 
-## Spatial profiles (step 3)
+**Input.** This step combines the cap triangles, rim nodes and area weights
+from step 1 with the mean flow, harmonics, density and viscosity from step 2.
+The bundled settings use 1060 kg/m³ and 0.004 Pa·s.
 
-The additional dependency is SciPy (included in `requirements.txt`).
-`inlet_fem.py` assembles linear triangular stiffness and consistent mass
-matrices and solves `(mu*K + i*omega*rho*M) w = b` for unit pressure-gradient
-forcing. Boundary-node velocities are zero. The DC solve uses omega=0.
+**What the code does.** The flow waveform gives one total flow rate for the
+whole inlet. This step figures out how that flow is distributed across the
+cross-section. It models fully developed laminar flow of a Newtonian fluid
+in a straight, rigid duct with the shape of the inlet cap. Each velocity
+profile is axial, with zero velocity at the rim.
 
-The mesh is refined twice by default (`profile_refinement_levels` in settings).
-Refinement preserves the original node indices and cap boundary polygon.
-Responses are normalized to unit complex flow, sampled on original nodes,
-and normalized again using the ORIGINAL triangle integration weights. This
-small flux correction ensures the later boundary file matches the requested
-waveform when integrated over the simulation inlet mesh. It does not establish
-that the original 3D mesh is sufficiently fine for all downstream CFD quantities.
+`functions/finite_elements.py` subdivides the cap triangles (twice by
+default), then assembles the linear triangular finite-element equations.
+For each angular frequency `omega`, it solves
+`(mu*K + i*omega*rho*M) w = b` for the response to a unit axial pressure
+gradient. `K` represents viscous diffusion, `M` represents how fluid inertia
+enters the equations, and `b` represents the forcing. The mean-flow solve
+uses `omega = 0`. At positive frequencies, the complex solution captures
+both the size of the velocity oscillation and how its timing varies across
+the section.
 
-Saved under `output/[3]-solve-profiles/`:
+The code scales each response to unit integrated flow, takes the values at
+the original cap nodes, and checks the integral again using the original
+area weights. It rescales those values to unit flow on the original mesh,
+then multiplies by the corresponding mean or complex flow coefficient.
+This makes the exported profiles carry the specified flow when integrated
+over the solver's inlet cap.
 
-- `profile_response.npz`: original mesh/IDs, scalar axial steady velocity,
-  complex harmonic velocities (nodes x harmonics, m/s), responses per unit
-  flow (1/m^2), frequencies, output times, and refined-mesh reference responses.
-  The mapping is `u(t) = steady_velocity_m_s +
-  real(harmonic_velocity_m_s @ exp(1j*omega*t))`. Three-dimensional vectors
-  are obtained later by multiplying these scalar fields by the inward normal.
-- `profile_check.png`: steady velocity, first/last harmonic peak amplitudes,
-  and their spatial phases RELATIVE TO FLOW, not relative to pressure or t=0.
-- `summary.json`: linear residuals, wall and flow checks, provenance,
-  original-node flux corrections, and one-coarser-level mesh comparison.
-- `circular_validation.json`: independent circular analytical Womersley
-  comparison at alpha=0, 2 and 6. The test uses a polygon approximating a circle;
-  complex velocity errors include amplitude and phase and decrease on refinement.
+**Output.** In `output/[3]-solve-profiles/`, `profile_response.npz` stores
+the steady axial velocity and the complex axial velocity for each harmonic
+at every original node, plus refined-mesh reference data.
+`profile_check.png` shows the steady profile and the first and last
+harmonics, with phase measured relative to the corresponding flow harmonic.
+`summary.json` records equation residuals, flow and wall checks, and a
+comparison against one fewer refinement level when refinement is enabled.
+`circular_validation.json` compares the finite-element solution against the
+analytical circular Womersley solution at alpha values of 0, 2 and 6.
 
-Assumptions: Newtonian fluid, straight rigid duct, fully developed laminar flow
-and periodic state. This inlet calculation does not simulate start-up, wall
-motion, upstream curvature or the aneurysm itself. All profiles retain the mean
-and complex flow coefficients from step 2. If physical settings change, rerun
-steps 1, 2, and 3 in that order.
+### 4. Generate velocities over one heartbeat
 
-## Combined waveform and animation (step 4)
+**Input.** This step reads the profiles from step 3, the waveform and output
+times from step 2, and the original cap geometry from step 1.
 
-Run `[4]-generate-velocity.py` after step 3. It reconstructs the DC and all
-complex harmonics at the saved output times (one full cycle, both endpoints).
-Nothing is re-normalized in this stage. Positive axial velocity points along
-the saved inward normal; negative values represent local reversal.
+**What the code does.** At each output time it evaluates each sinusoidal
+velocity contribution at every node and adds those contributions to the
+steady velocity. It multiplies the resulting scalar speed, with its sign,
+by the inward unit normal to obtain the three velocity components. A
+negative axial value means local flow reversal. The default 201 output
+times include both ends of one cycle. The code checks that velocities
+repeat at those endpoints, that the rim stays at zero, and that integrating
+the velocities over the cap reproduces the Fourier-fitted flow.
 
-Saved under `output/[4]-generate-velocity/`:
+**Output.** In `output/[4]-generate-velocity/`, `inlet_velocity.npz` stores
+the velocities in m/s by time and original node, along with the node IDs,
+coordinates and flow checks needed for export. Open `inlet_animation.html`
+in a browser to play or scrub through the cycle. The height of the plotted
+surface represents axial velocity. `combined_flow_check.png` and
+`flow_check.csv` compare the original, fitted and integrated flow curves.
+`point_velocity_check.png` and `point_velocities.csv` track representative
+core, near-wall and wall nodes. `profile_snapshots.png` shows four snapshots
+with a common color scale. `summary.json` records the main checks.
 
-- `inlet_velocity.npz`: scalar velocity `(time, node)` and 3D vectors
-  `(time, node, component)` in m/s, times, original node IDs and coordinates,
-  triangles, integrated/target flows and provenance metadata. This is the
-  step-5 handoff; it is not yet an svMultiPhysics boundary file.
-- `inlet_animation.html`: self-contained offline interactive 3D velocity
-  surface and waveform; Play/Pause, a time slider, hover node IDs and camera
-  rotation. The displayed surface HEIGHT represents velocity, not physical
-  displacement. Playback is deliberately slowed and is not a real-time clock.
-- `combined_flow_check.png` and `flow_check.csv`: original input, Fourier
-  target and integrated combined velocity. The last two should coincide to
-  numerical precision; raw-input differences reflect Fourier truncation.
-- `point_velocity_check.png` and `point_velocities.csv`: combined histories
-  at representative original nodes in the core, near the wall and on the wall.
-  Selected locations and GlobalNodeIDs are in the summary and plot.
-- `profile_snapshots.png`: four cycle positions, using the SAME velocity
-  colour scale. These times are not necessarily the whole waveform's extrema.
-- `summary.json`: flow conservation, zero wall velocity, periodic endpoints,
-  velocity range, reverse-flow fraction and source/settings hashes.
+### 5. Export the svMultiPhysics boundary condition
 
-Open the HTML in a browser. The plot can be rotated while paused and replayed
-from the beginning by moving the slider back to zero. No server is required.
-The plotting dependency Plotly is included in `requirements.txt`.
+**Input.** This step reads the velocity history from step 4, the original
+inlet VTP, and the target solver length unit. The default is cm. Use
+`--solver-length-unit m` or `--solver-length-unit mm` if the solver uses
+another physical length unit after mesh scaling.
 
-## svMultiPhysics boundary export (step 5)
+**What the code does.** It checks that the velocity history matches the
+original cap's coordinates and node IDs. It copies the cap geometry, keeps
+its `GlobalNodeID` values, and writes a three-component array named
+`velocity_<time>` for each output time, in chronological order. The
+conversion applies to the velocities, so the default export converts m/s
+to cm/s while preserving the original cap coordinates. The code then reads
+the written VTP back and checks the node mapping, array order, velocity
+values and integrated flow.
 
-Run `[5]-export-boundary.py`. Default solver length unit is cm, matching the
-current carotid case: step-4 m/s vectors become cm/s. For a different solver
-unit, use `--solver-length-unit m` (or `mm`). This changes exported velocities,
-not the raw cap coordinates. Confirm physical solver units after any mesh scale.
+**Output.** In `output/[5]-export-boundary/`, `inlet_womersley.vtp` is the
+boundary file. `inlet_bc.xml` contains the inlet `Add_BC` block with
+`Time_dependence` set to `General` and `Bct_file_path` pointing to the VTP.
+`HOW_TO_USE.txt` explains how to copy the VTP into the solver run folder and
+replace the existing inlet block. Use the same mesh and node IDs in the
+simulation. The supplied block already prescribes the full velocity history,
+so it takes the place of the old `Profile`, `Temporal_values_file_path`, and
+`Impose_flux` entries. `summary.json` and `export_flow_check.csv` record the
+read-back checks. This step writes the export files locally for you to copy
+into the target simulation.
 
-Saved under `output/[5]-export-boundary/`:
+## Change the inputs
 
-- `inlet_womersley.vtp`: original inlet points/cells and GlobalNodeID, followed
-  by 201 chronologically ordered three-component double velocity arrays named
-  `velocity_<time>`. No additional point arrays are retained.
-- `inlet_bc.xml`: only the inlet Add_BC snippet with Time_dependence General
-  and Bct_file_path. Replace the old inlet block, not the whole solver XML.
-- `HOW_TO_USE.txt`: copy instructions, units, sign convention, node mapping,
-  endpoint/period rules and target-case requirements.
-- `summary.json` and `export_flow_check.csv`: actual VTP read-back checks.
-
-No existing simulation is changed or launched by this step. Use the same
-inlet/volume mesh IDs; a remeshed case needs a new preprocessing run. The old
-inlet Profile, Temporal_values_file_path and Impose_flux fields are not needed
-with the supplied nodal vector histories. Solver temporal interpolation is
-between the supplied samples; 201 samples include both endpoints of one cycle.
+Set the file paths, units and physical properties in `settings.json`. The
+bundled inputs come from the carotid `E_wall_parabolic_RCR_tune1` case,
+whose coordinates are in cm and whose flow sign is negative for inward flow.
+The pipeline uses SI units internally. To change the period, supply the
+desired cycle in the waveform time column. After changing the settings or
+remeshing the inlet, rerun the steps in order so each saved handoff reflects
+the current inputs.
 
 ## Run all stages and preserve each case
 
